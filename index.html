@@ -1,0 +1,959 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Бот-парсер собственников | Премиальный мониторинг для риэлторов</title>
+    <style>
+        /* --- CSS VARIABLES & RESET --- */
+        :root {
+            --bg-deep: #070B1F;
+            --bg-accent: #0B1029;
+            --surface: rgba(255, 255, 255, 0.04);
+            --surface-hover: rgba(255, 255, 255, 0.08);
+            --border: rgba(255, 255, 255, 0.1);
+            --primary-glow: #7B2CFF;
+            --secondary-glow: #E700B7;
+            --accent-blue: #4DA3FF;
+            --text-main: #FFFFFF;
+            --text-secondary: #B8C0D9;
+            --text-muted: #7F89A8;
+            --font-main: 'Inter', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+            --transition: all 0.4s cubic-bezier(0.165, 0.84, 0.44, 1);
+        }
+
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            outline: none;
+        }
+
+        html {
+            scroll-behavior: smooth;
+        }
+
+        body {
+            background-color: var(--bg-deep);
+            color: var(--text-main);
+            font-family: var(--font-main);
+            line-height: 1.6;
+            overflow-x: hidden;
+            -webkit-font-smoothing: antialiased;
+        }
+
+        /* --- BACKGROUND DECOR --- */
+        .bg-glow {
+            position: fixed;
+            width: 60vw;
+            height: 60vw;
+            background: radial-gradient(circle, rgba(123, 44, 255, 0.15) 0%, rgba(7, 11, 31, 0) 70%);
+            top: -10vw;
+            right: -10vw;
+            z-index: -1;
+            pointer-events: none;
+        }
+
+        .bg-glow-2 {
+            position: fixed;
+            width: 50vw;
+            height: 50vw;
+            background: radial-gradient(circle, rgba(231, 0, 183, 0.1) 0%, rgba(7, 11, 31, 0) 70%);
+            bottom: -10vw;
+            left: -10vw;
+            z-index: -1;
+            pointer-events: none;
+        }
+
+        /* --- LAYOUT --- */
+        .container {
+            max-width: 1280px;
+            margin: 0 auto;
+            padding: 0 40px;
+        }
+
+        section {
+            padding: 100px 0;
+            opacity: 0;
+            transform: translateY(30px);
+            transition: opacity 0.8s ease, transform 0.8s ease;
+        }
+
+        section.visible {
+            opacity: 1;
+            transform: translateY(0);
+        }
+
+        /* --- HEADER --- */
+        header {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            z-index: 1000;
+            padding: 20px 0;
+            transition: var(--transition);
+        }
+
+        header.scrolled {
+            background: rgba(7, 11, 31, 0.8);
+            backdrop-filter: blur(15px);
+            padding: 15px 0;
+            border-bottom: 1px solid var(--border);
+        }
+
+        .nav-inner {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .logo {
+            font-size: 20px;
+            font-weight: 800;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            text-decoration: none;
+            color: white;
+        }
+
+        .logo span {
+            color: var(--primary-glow);
+            text-shadow: 0 0 10px var(--primary-glow);
+        }
+
+        .nav-links {
+            display: flex;
+            gap: 30px;
+        }
+
+        .nav-links a {
+            text-decoration: none;
+            color: var(--text-secondary);
+            font-size: 14px;
+            font-weight: 500;
+            transition: var(--transition);
+        }
+
+        .nav-links a:hover {
+            color: var(--primary-glow);
+        }
+
+        .btn {
+            padding: 12px 28px;
+            border-radius: 8px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: var(--transition);
+            text-decoration: none;
+            display: inline-block;
+            border: none;
+            font-size: 14px;
+        }
+
+        .btn-primary {
+            background: linear-gradient(135deg, var(--primary-glow), var(--secondary-glow));
+            color: white;
+            box-shadow: 0 4px 15px rgba(123, 44, 255, 0.4);
+        }
+
+        .btn-primary:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 6px 20px rgba(123, 44, 255, 0.6);
+        }
+
+        .btn-outline {
+            background: transparent;
+            color: white;
+            border: 1px solid var(--border);
+        }
+
+        .btn-outline:hover {
+            background: var(--surface);
+            border-color: var(--primary-glow);
+        }
+
+        /* --- HERO SECTION --- */
+        .hero {
+            display: flex;
+            align-items: center;
+            min-height: 100vh;
+            padding-top: 120px;
+        }
+
+        .hero-grid {
+            display: grid;
+            grid-template-columns: 1.2fr 1fr;
+            gap: 60px;
+            align-items: center;
+        }
+
+        .hero-content h1 {
+            font-size: 56px;
+            line-height: 1.1;
+            font-weight: 800;
+            margin-bottom: 24px;
+        }
+
+        .hero-content p {
+            font-size: 18px;
+            color: var(--text-secondary);
+            margin-bottom: 40px;
+            max-width: 600px;
+        }
+
+        .hero-btns {
+            display: flex;
+            gap: 20px;
+            margin-bottom: 50px;
+        }
+
+        .badge-grid {
+            display: flex;
+            gap: 20px;
+            flex-wrap: wrap;
+        }
+
+        .badge-card {
+            background: var(--surface);
+            padding: 15px;
+            border-radius: 12px;
+            border: 1px solid var(--border);
+            width: 180px;
+        }
+
+        .badge-card h4 {
+            font-size: 14px;
+            color: var(--primary-glow);
+            margin-bottom: 5px;
+        }
+
+        .badge-card p {
+            font-size: 12px;
+            color: var(--text-muted);
+            margin-bottom: 0;
+        }
+
+        /* --- PHONE MOCKUP --- */
+        .phone-container {
+            position: relative;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+        }
+
+        .phone-glow {
+            position: absolute;
+            width: 140%;
+            height: 140%;
+            background: radial-gradient(circle, rgba(123, 44, 255, 0.3) 0%, rgba(231, 0, 183, 0.1) 40%, transparent 70%);
+            z-index: -1;
+            filter: blur(40px);
+        }
+
+        .phone-frame {
+            width: 320px;
+            height: 640px;
+            background: #000;
+            border-radius: 45px;
+            border: 8px solid #1a1a1a;
+            position: relative;
+            box-shadow: 0 50px 100px rgba(0,0,0,0.5), inset 0 0 10px rgba(255,255,255,0.1);
+            overflow: hidden;
+            animation: phoneFloat 6s ease-in-out infinite;
+        }
+
+        @keyframes phoneFloat {
+            0%, 100% { transform: translateY(0) rotate(0deg); }
+            50% { transform: translateY(-20px) rotate(1deg); }
+        }
+
+        .phone-screen {
+            height: 100%;
+            background: #0F1621;
+            display: flex;
+            flex-direction: column;
+            font-size: 13px;
+            position: relative;
+        }
+
+        .phone-header {
+            background: #17212B;
+            padding: 45px 15px 15px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .phone-header .title { font-weight: bold; }
+
+        .notch {
+            position: absolute;
+            top: 0;
+            left: 50%;
+            transform: translateX(-50%);
+            width: 150px;
+            height: 30px;
+            background: #1a1a1a;
+            border-bottom-left-radius: 18px;
+            border-bottom-right-radius: 18px;
+            z-index: 10;
+        }
+
+        .chat-list {
+            flex: 1;
+            overflow: hidden;
+        }
+
+        .chat-item {
+            padding: 15px;
+            display: flex;
+            gap: 12px;
+            align-items: center;
+            border-bottom: 1px solid rgba(255,255,255,0.05);
+            transition: background 0.3s;
+        }
+
+        .chat-item.active {
+            background: rgba(77, 163, 255, 0.1);
+            border-left: 3px solid var(--accent-blue);
+        }
+
+        .chat-avatar {
+            width: 40px;
+            height: 40px;
+            border-radius: 50%;
+            background: var(--primary-glow);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-weight: bold;
+            font-size: 16px;
+        }
+
+        .chat-info { flex: 1; }
+        .chat-meta { display: flex; justify-content: space-between; margin-bottom: 3px; }
+        .chat-time { color: var(--text-muted); font-size: 11px; }
+        .chat-preview { color: var(--text-muted); font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 160px; }
+        .unread-badge {
+            background: var(--accent-blue);
+            color: white;
+            padding: 2px 7px;
+            border-radius: 10px;
+            font-size: 10px;
+            animation: pulseBadge 2s infinite;
+        }
+
+        @keyframes pulseBadge {
+            0% { transform: scale(1); box-shadow: 0 0 0 0 rgba(77, 163, 255, 0.7); }
+            70% { transform: scale(1.1); box-shadow: 0 0 0 5px rgba(77, 163, 255, 0); }
+            100% { transform: scale(1); }
+        }
+
+        .phone-notification {
+            position: absolute;
+            bottom: 70px;
+            left: 10px;
+            right: 10px;
+            background: rgba(23, 33, 43, 0.95);
+            backdrop-filter: blur(10px);
+            border: 1px solid var(--accent-blue);
+            padding: 12px;
+            border-radius: 12px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.5);
+            transform: translateY(150%);
+            transition: transform 0.5s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+            z-index: 20;
+        }
+
+        .phone-notification.show { transform: translateY(0); }
+
+        .notif-header { display: flex; justify-content: space-between; font-size: 11px; color: var(--accent-blue); margin-bottom: 5px; }
+        .notif-body { font-size: 12px; line-height: 1.4; }
+
+        .phone-tabs {
+            height: 60px;
+            background: #17212B;
+            display: flex;
+            justify-content: space-around;
+            align-items: center;
+            border-top: 1px solid rgba(255,255,255,0.05);
+        }
+
+        .tab-icon { width: 20px; height: 20px; opacity: 0.5; }
+        .tab-icon.active { opacity: 1; filter: drop-shadow(0 0 5px var(--accent-blue)); }
+
+        .floating-tag {
+            position: absolute;
+            background: var(--surface);
+            backdrop-filter: blur(5px);
+            border: 1px solid var(--primary-glow);
+            padding: 8px 15px;
+            border-radius: 20px;
+            font-size: 12px;
+            font-weight: 600;
+            white-space: nowrap;
+            box-shadow: 0 5px 15px rgba(0,0,0,0.3);
+            z-index: 30;
+        }
+
+        /* --- SECTIONS COMMON --- */
+        .section-header {
+            text-align: center;
+            margin-bottom: 60px;
+        }
+
+        .section-header h2 {
+            font-size: 42px;
+            margin-bottom: 15px;
+        }
+
+        .section-header p {
+            color: var(--text-secondary);
+            font-size: 18px;
+            max-width: 700px;
+            margin: 0 auto;
+        }
+
+        /* --- GLASS CARDS GRID --- */
+        .glass-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+            gap: 30px;
+        }
+
+        .glass-card {
+            background: var(--surface);
+            border: 1px solid var(--border);
+            padding: 40px;
+            border-radius: 24px;
+            transition: var(--transition);
+            position: relative;
+            overflow: hidden;
+        }
+
+        .glass-card:hover {
+            transform: translateY(-10px);
+            background: var(--surface-hover);
+            border-color: rgba(123, 44, 255, 0.4);
+        }
+
+        .card-icon {
+            width: 60px;
+            height: 60px;
+            background: rgba(123, 44, 255, 0.1);
+            border-radius: 15px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            margin-bottom: 25px;
+            color: var(--primary-glow);
+        }
+
+        /* --- PROCESS FLOW --- */
+        .process-flow {
+            display: flex;
+            justify-content: space-between;
+            position: relative;
+            margin-top: 50px;
+        }
+
+        .process-flow::before {
+            content: '';
+            position: absolute;
+            top: 30px;
+            left: 5%;
+            right: 5%;
+            height: 2px;
+            background: linear-gradient(90deg, transparent, var(--primary-glow), transparent);
+            z-index: 0;
+            opacity: 0.3;
+        }
+
+        .process-step {
+            width: 22%;
+            text-align: center;
+            z-index: 1;
+        }
+
+        .step-num {
+            width: 60px;
+            height: 60px;
+            background: var(--bg-deep);
+            border: 2px solid var(--primary-glow);
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            margin: 0 auto 20px;
+            font-weight: 800;
+            font-size: 20px;
+            box-shadow: 0 0 20px rgba(123, 44, 255, 0.3);
+        }
+
+        /* --- PRICING --- */
+        .pricing-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+            gap: 20px;
+        }
+
+        .price-card {
+            padding: 30px;
+            text-align: center;
+        }
+
+        .price-card.popular {
+            border: 1px solid var(--primary-glow);
+            background: rgba(123, 44, 255, 0.05);
+            transform: scale(1.05);
+        }
+
+        .price-tag {
+            font-size: 32px;
+            font-weight: 800;
+            margin: 20px 0;
+        }
+
+        .price-card.popular::after {
+            content: 'ПОПУЛЯРНЫЙ';
+            position: absolute;
+            top: 15px;
+            right: 15px;
+            font-size: 10px;
+            background: var(--primary-glow);
+            padding: 3px 8px;
+            border-radius: 4px;
+        }
+
+        /* --- FOOTER --- */
+        footer {
+            padding: 60px 0;
+            border-top: 1px solid var(--border);
+            text-align: center;
+        }
+
+        .footer-logo {
+            margin-bottom: 20px;
+        }
+
+        .copyright {
+            color: var(--text-muted);
+            font-size: 14px;
+        }
+
+        /* --- RESPONSIVE --- */
+        @media (max-width: 1024px) {
+            .hero-grid { grid-template-columns: 1fr; text-align: center; }
+            .hero-content p, .hero-btns { margin-left: auto; margin-right: auto; justify-content: center; }
+            .badge-grid { justify-content: center; }
+            .hero-content h1 { font-size: 40px; }
+            .process-flow { flex-direction: column; gap: 40px; }
+            .process-flow::before { display: none; }
+            .process-step { width: 100%; }
+        }
+
+        @media (max-width: 768px) {
+            .nav-links { display: none; }
+            .container { padding: 0 20px; }
+            .section-header h2 { font-size: 32px; }
+        }
+    </style>
+</head>
+<body>
+
+    <div class="bg-glow"></div>
+    <div class="bg-glow-2"></div>
+
+    <header id="header">
+        <div class="container nav-inner">
+            <a href="#" class="logo">RE<span>BOT</span></a>
+            <nav class="nav-links">
+                <a href="#about">О продукте</a>
+                <a href="#features">Возможности</a>
+                <a href="#how">Как работает</a>
+                <a href="#pricing">Тарифы</a>
+                <a href="#contacts">Контакты</a>
+            </nav>
+            <a href="#pricing" class="btn btn-primary">Запустить тест</a>
+        </div>
+    </header>
+
+    <!-- SECTION 1: HERO -->
+    <section class="hero visible">
+        <div class="container hero-grid">
+            <div class="hero-content">
+                <h1>Персональный Бот-парсер собственников для риэлторов</h1>
+                <p>Вы получаете не шаблонное решение, а полностью кастомный инструмент под ваш рынок. Сбор и доставка лидов раньше конкурентов — прямо в ваш мессенджер.</p>
+                
+                <div class="hero-btns">
+                    <a href="#pricing" class="btn btn-primary">Запустить тест</a>
+                    <a href="#about" class="btn btn-outline">Узнать подробнее</a>
+                </div>
+
+                <div class="badge-grid">
+                    <div class="badge-card">
+                        <h4>24/7 Мониторинг</h4>
+                        <p>Без пауз и выходных на всех агрегаторах.</p>
+                    </div>
+                    <div class="badge-card">
+                        <h4>Мгновенно</h4>
+                        <p>Уведомления в Telegram / MAX / CRM.</p>
+                    </div>
+                    <div class="badge-card">
+                        <h4>Структура</h4>
+                        <p>Готовая карточка объекта со всей историей.</p>
+                    </div>
+                </div>
+            </div>
+
+            <div class="phone-container">
+                <div class="phone-glow"></div>
+                
+                <div class="floating-tag" style="top: 10%; right: -10%;">Новые объявления</div>
+                <div class="floating-tag" style="bottom: 20%; left: -15%; border-color: var(--secondary-glow);">Снижение цены</div>
+                <div class="floating-tag" style="top: 40%; left: -20%;">Срочно / Торг</div>
+
+                <div class="phone-frame">
+                    <div class="notch"></div>
+                    <div class="phone-screen">
+                        <div class="phone-header">
+                            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="3" y1="12" x2="21" y2="12"></line><line x1="3" y1="6" x2="21" y2="6"></line><line x1="3" y1="18" x2="21" y2="18"></line></svg>
+                            <span class="title">Telegram</span>
+                            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>
+                        </div>
+
+                        <div class="chat-list" id="chatList">
+                            <!-- JS will populate this -->
+                        </div>
+
+                        <div class="phone-notification" id="phoneNotif">
+                            <div class="notif-header">
+                                <span>Новое уведомление</span>
+                                <span>сейчас</span>
+                            </div>
+                            <div class="notif-body" id="notifContent">
+                                🏠 3-к квартира, 78м²<br>
+                                💰 Цена снижена: 12.5 млн → 11.9 млн<br>
+                                📍 Москва, Пресненский р-н
+                            </div>
+                        </div>
+
+                        <div class="phone-tabs">
+                            <svg class="tab-icon" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"></path></svg>
+                            <svg class="tab-icon active" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path><circle cx="9" cy="7" r="4"></circle><path d="M23 21v-2a4 4 0 0 0-3-3.87"></path><path d="M16 3.13a4 4 0 0 1 0 7.75"></path></svg>
+                            <svg class="tab-icon" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"></circle><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"></path></svg>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- SECTION 2: SPEED = COMMISSION -->
+    <section id="about" class="container">
+        <div class="section-header">
+            <h2>Скорость = комиссия</h2>
+            <p>Объявления от собственников «живут» минуты. Потеря скорости = потеря сделки.</p>
+        </div>
+        <div class="glass-grid">
+            <div class="glass-card">
+                <div class="card-icon">⚡</div>
+                <h3>Реальное время</h3>
+                <p>Моментальные сигналы о новых событиях позволяют вам быть первым, кто наберет номер.</p>
+            </div>
+            <div class="glass-card">
+                <div class="card-icon">📞</div>
+                <h3>Первый звонок</h3>
+                <p>Дозванивайтесь раньше конкурентов. Тот, кто первый — тот забирает эксклюзив.</p>
+            </div>
+            <div class="glass-card">
+                <div class="card-icon">🤖</div>
+                <h3>Автоматизация</h3>
+                <p>Исключает ручную проверку. Бот не устает и не пропускает важные обновления.</p>
+            </div>
+        </div>
+    </section>
+
+    <!-- SECTION 3: TRACKING -->
+    <section id="features" class="container">
+        <div class="hero-grid">
+            <div>
+                <div class="section-header" style="text-align: left;">
+                    <h2>Что мониторит бот?</h2>
+                    <p>Наш алгоритм анализирует агрегаторы 24/7 и реагирует на любые триггеры.</p>
+                </div>
+                <ul style="list-style: none;">
+                    <li style="margin-bottom: 20px; display: flex; gap: 15px;">
+                        <span style="color: var(--primary-glow)">✔</span>
+                        <div><strong>Новые объявления</strong><br><small>Сигнал в секунды после публикации.</small></div>
+                    </li>
+                    <li style="margin-bottom: 20px; display: flex; gap: 15px;">
+                        <span style="color: var(--primary-glow)">✔</span>
+                        <div><strong>Снижение цены</strong><br><small>Лучший повод для звонка и переговоров.</small></div>
+                    </li>
+                    <li style="margin-bottom: 20px; display: flex; gap: 15px;">
+                        <span style="color: var(--primary-glow)">✔</span>
+                        <div><strong>Срочные пометки</strong><br><small>Авто-определение тегов «срочно», «торг».</small></div>
+                    </li>
+                </ul>
+            </div>
+            <div style="display: flex; justify-content: center; position: relative;">
+                <div style="width: 300px; height: 300px; background: linear-gradient(45deg, var(--primary-glow), var(--secondary-glow)); filter: blur(80px); opacity: 0.3; position: absolute;"></div>
+                <svg width="300" height="300" viewBox="0 0 200 200">
+                    <defs>
+                        <linearGradient id="grad1" x1="0%" y1="0%" x2="100%" y2="100%">
+                            <stop offset="0%" style="stop-color:var(--primary-glow);stop-opacity:1" />
+                            <stop offset="100%" style="stop-color:var(--secondary-glow);stop-opacity:1" />
+                        </linearGradient>
+                    </defs>
+                    <path d="M100 20 L180 100 L100 180 L20 100 Z" fill="none" stroke="url(#grad1)" stroke-width="2">
+                        <animate attributeName="d" dur="5s" repeatCount="indefinite" values="M100 20 L180 100 L100 180 L20 100 Z; M100 30 L170 100 L100 170 L30 100 Z; M100 20 L180 100 L100 180 L20 100 Z" />
+                    </path>
+                    <circle cx="100" cy="100" r="40" fill="url(#grad1)" opacity="0.2">
+                        <animate attributeName="r" dur="3s" repeatCount="indefinite" values="40;50;40" />
+                    </circle>
+                </svg>
+            </div>
+        </div>
+    </section>
+
+    <!-- SECTION 4: HOW IT WORKS -->
+    <section id="how" class="container">
+        <div class="section-header">
+            <h2>Как работает система</h2>
+            <p>От настройки до первого лида — всего несколько шагов.</p>
+        </div>
+        <div class="process-flow">
+            <div class="process-step">
+                <div class="step-num">1</div>
+                <h4>Фильтры</h4>
+                <p>Задаем параметры: город, район, цена, тип объекта.</p>
+            </div>
+            <div class="process-step">
+                <div class="step-num">2</div>
+                <h4>Парсинг</h4>
+                <p>Бот обходит Avito, Cian, Яндекс и Домклик 24/7.</p>
+            </div>
+            <div class="process-step">
+                <div class="step-num">3</div>
+                <h4>Анализ</h4>
+                <p>Сравнение цен и проверка на уникальность объявления.</p>
+            </div>
+            <div class="process-step">
+                <div class="step-num">4</div>
+                <h4>Лид</h4>
+                <p>Вы получаете готовую карточку в Telegram / CRM.</p>
+            </div>
+        </div>
+    </section>
+
+    <!-- SECTION 5: INTEGRATIONS -->
+    <section class="container">
+        <div class="section-header">
+            <h2>Интеграции</h2>
+            <p>Гибкая доставка лидов в ваши рабочие каналы без задержек.</p>
+        </div>
+        <div class="glass-grid">
+            <div class="glass-card" style="text-align: center;">
+                <div class="card-icon" style="margin: 0 auto 20px;">Tg</div>
+                <h3>Telegram</h3>
+                <p>Личные чаты или группы для всего агентства.</p>
+            </div>
+            <div class="glass-card" style="text-align: center;">
+                <div class="card-icon" style="margin: 0 auto 20px;">MX</div>
+                <h3>MAX</h3>
+                <p>Авто-распределение между вашими менеджерами.</p>
+            </div>
+            <div class="glass-card" style="text-align: center;">
+                <div class="card-icon" style="margin: 0 auto 20px;">API</div>
+                <h3>CRM</h3>
+                <p>Прямая передача в AmoCRM или Bitrix24.</p>
+            </div>
+        </div>
+    </section>
+
+    <!-- SECTION 6: PRICING -->
+    <section id="pricing" class="container">
+        <div class="section-header">
+            <h2>Тарифы</h2>
+            <p>Одной сделки достаточно, чтобы окупить год использования.</p>
+        </div>
+        <div class="pricing-grid">
+            <div class="glass-card price-card">
+                <h4>Тест</h4>
+                <div class="price-tag">10 000 ₽</div>
+                <p>7 дней полной работы</p>
+                <a href="#" class="btn btn-outline" style="width: 100%; margin-top: 20px;">Попробовать</a>
+            </div>
+            <div class="glass-card price-card">
+                <h4>1 Месяц</h4>
+                <div class="price-tag">40 000 ₽</div>
+                <p>Безлимитные фильтры</p>
+                <a href="#" class="btn btn-outline" style="width: 100%; margin-top: 20px;">Выбрать</a>
+            </div>
+            <div class="glass-card price-card popular">
+                <h4>6 Месяцев</h4>
+                <div class="price-tag">30 000 ₽ <small style="font-size: 14px; color: var(--text-muted);">/ мес</small></div>
+                <p>Экономия 60 000 ₽</p>
+                <a href="#" class="btn btn-primary" style="width: 100%; margin-top: 20px;">Запустить</a>
+            </div>
+            <div class="glass-card price-card">
+                <h4>12 Месяцев</h4>
+                <div class="price-tag">25 000 ₽ <small style="font-size: 14px; color: var(--text-muted);">/ мес</small></div>
+                <p>Максимальная выгода</p>
+                <a href="#" class="btn btn-outline" style="width: 100%; margin-top: 20px;">Выбрать</a>
+            </div>
+        </div>
+    </section>
+
+    <!-- SECTION 7: LAUNCH -->
+    <section class="container">
+        <div class="glass-card" style="background: linear-gradient(135deg, rgba(123, 44, 255, 0.1), rgba(231, 0, 183, 0.1)); border-color: var(--primary-glow);">
+            <div class="hero-grid">
+                <div>
+                    <h2>Запуск за 24 часа</h2>
+                    <p>Мы настраиваем всё «под ключ». Вам остается только принимать звонки.</p>
+                </div>
+                <div style="display: flex; gap: 20px; align-items: center; justify-content: flex-end;">
+                    <a href="#" class="btn btn-primary">Оставить заявку</a>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- SECTION 8: FINAL CTA -->
+    <section id="contacts" class="container" style="text-align: center; padding-bottom: 150px;">
+        <div style="position: relative; z-index: 1;">
+            <h2 style="font-size: 50px; margin-bottom: 30px;">Готовы ускорить сделки?</h2>
+            <p style="margin-bottom: 50px; color: var(--text-secondary);">Получите преимущество, которого нет у 95% рынка недвижимости.</p>
+            <div style="display: flex; gap: 20px; justify-content: center;">
+                <a href="#" class="btn btn-primary" style="padding: 18px 40px; font-size: 16px;">Запустить тест сейчас</a>
+                <a href="#" class="btn btn-outline" style="padding: 18px 40px; font-size: 16px;">Консультация</a>
+            </div>
+        </div>
+        <div style="position: absolute; width: 600px; height: 600px; background: radial-gradient(circle, var(--primary-glow) 0%, transparent 70%); opacity: 0.1; left: 50%; top: 50%; transform: translate(-50%, -50%); z-index: 0;"></div>
+    </section>
+
+    <footer>
+        <div class="container">
+            <a href="#" class="logo footer-logo">RE<span>BOT</span></a>
+            <p class="copyright">© 2024 Real Estate Monitoring Bot. Все права защищены.</p>
+            <div style="margin-top: 20px; display: flex; gap: 20px; justify-content: center;">
+                <a href="#" style="color: var(--text-muted); text-decoration: none; font-size: 14px;">Политика конфиденциальности</a>
+                <a href="#" style="color: var(--text-muted); text-decoration: none; font-size: 14px;">Договор оферты</a>
+            </div>
+        </div>
+    </footer>
+
+    <script>
+        // --- SCROLL ANIMATION ---
+        const observerOptions = {
+            threshold: 0.1
+        };
+
+        const observer = new IntersectionObserver((entries) => {
+            entries.forEach(entry => {
+                if (entry.isIntersecting) {
+                    entry.target.classList.add('visible');
+                }
+            });
+        }, observerOptions);
+
+        document.querySelectorAll('section').forEach(section => {
+            observer.observe(section);
+        });
+
+        // --- HEADER SCROLL EFFECT ---
+        window.addEventListener('scroll', () => {
+            const header = document.getElementById('header');
+            if (window.scrollY > 50) {
+                header.classList.add('scrolled');
+            } else {
+                header.classList.remove('scrolled');
+            }
+        });
+
+        // --- PHONE INTERFACE ANIMATION ---
+        const chatData = [
+            { name: "Электроника СПБ", msg: "Новый лот: iPhone 15 Pro", time: "10:15", unread: 2, icon: "E" },
+            { name: "Недвижимость Москва", msg: "Снижение цены: 2-к квартира", time: "11:20", unread: 15, icon: "М" },
+            { name: "Коммерческая недвижимость", msg: "Офис 120м², аренда", time: "09:40", unread: 0, icon: "К" },
+            { name: "Avtoringer Bot", msg: "Toyota Camry, 2021", time: "Вчера", unread: 0, icon: "A" }
+        ];
+
+        const notifications = [
+            "🏠 1-к квартира, 42м²<br>💰 Новое: 8.2 млн ₽<br>📍 Москва, ЮАО",
+            "📉 Цена снижена!<br>💰 15.0 млн → 13.9 млн ₽<br>📍 Хамовники, 3-к",
+            "🔥 Срочно: Торг уместен<br>💰 9.5 млн ₽<br>📍 Зеленоград, Студия"
+        ];
+
+        const chatListEl = document.getElementById('chatList');
+        const phoneNotif = document.getElementById('phoneNotif');
+        const notifContent = document.getElementById('notifContent');
+
+        function renderChats() {
+            chatListEl.innerHTML = chatData.map((chat, index) => `
+                <div class="chat-item ${index === 1 ? 'active' : ''}">
+                    <div class="chat-avatar" style="background: ${index === 1 ? 'var(--accent-blue)' : 'var(--primary-glow)'}">${chat.icon}</div>
+                    <div class="chat-info">
+                        <div class="chat-meta">
+                            <span class="chat-name">${chat.name}</span>
+                            <span class="chat-time">${chat.time}</span>
+                        </div>
+                        <div class="chat-meta">
+                            <span class="chat-preview">${chat.msg}</span>
+                            ${chat.unread > 0 ? `<span class="unread-badge">${chat.unread}</span>` : ''}
+                        </div>
+                    </div>
+                </div>
+            `).join('');
+        }
+
+        let notifIndex = 0;
+        function cycleNotifications() {
+            phoneNotif.classList.remove('show');
+            
+            setTimeout(() => {
+                notifContent.innerHTML = notifications[notifIndex];
+                phoneNotif.classList.add('show');
+                notifIndex = (notifIndex + 1) % notifications.length;
+            }, 1000);
+
+            setTimeout(() => {
+                phoneNotif.classList.remove('show');
+            }, 6000);
+        }
+
+        function cycleActiveChat() {
+            const items = document.querySelectorAll('.chat-item');
+            let activeIdx = 0;
+            items.forEach((item, i) => {
+                if(item.classList.contains('active')) activeIdx = i;
+                item.classList.remove('active');
+            });
+            const nextIdx = (activeIdx + 1) % items.length;
+            items[nextIdx].classList.add('active');
+        }
+
+        // Initialize Phone UI
+        renderChats();
+        setInterval(cycleNotifications, 10000);
+        setInterval(cycleActiveChat, 4000);
+        setTimeout(cycleNotifications, 2000);
+
+        // Smooth Anchor Links
+        document.querySelectorAll('a[href^="#"]').forEach(anchor => {
+            anchor.addEventListener('click', function (e) {
+                e.preventDefault();
+                document.querySelector(this.getAttribute('href')).scrollIntoView({
+                    behavior: 'smooth'
+                });
+            });
+        });
+    </script>
+</body>
+</html>
